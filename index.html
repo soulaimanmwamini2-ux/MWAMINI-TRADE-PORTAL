@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mwamini Trading Portal</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* Interactive UI additions safely injected to keep your layout responsive */
+        .product-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .product-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        /* Custom highlight styling for low stock units */
+        .low-stock-alert {
+            background: #fef2f2 !important;
+            border-color: #fca5a5 !important;
+        }
+        /* Support Section Integration Styles */
+        .support-container {
+            max-width: 600px;
+            margin: 4rem auto;
+            padding: 2rem;
+            background: var(--bg-surface, #ffffff);
+            border: 1px solid var(--border-color, #e2e8f0);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        /* Feedback & Ratings Section UI */
+        .feedback-section {
+            max-width: 1200px;
+            margin: 4rem auto;
+            padding: 0 5%;
+        }
+        .rating-stars {
+            display: flex;
+            gap: 0.5rem;
+            margin: 0.5rem 0 1rem;
+            cursor: pointer;
+        }
+        .star {
+            font-size: 1.5rem;
+            color: #cbd5e1;
+            transition: color 0.2s;
+        }
+        .star.active {
+            color: #f59e0b;
+        }
+        .comment-card {
+            background: var(--bg-surface, #ffffff);
+            border: 1px solid var(--border-color, #e2e8f0);
+            padding: 1.25rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        /* Admin Monitoring Panel Dashboard Styles */
+        .admin-dashboard-container {
+            max-width: 1200px;
+            margin: 4rem auto;
+            padding: 2rem 5%;
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 16px;
+        }
+        [data-theme="dark"] .admin-dashboard-container {
+            background: #1e293b;
+            border-color: #475569;
+        }
+        .dashboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        [data-theme="dark"] .dashboard-table {
+            background: #0f172a;
+            color: #f8fafc;
+        }
+        .dashboard-table th, .dashboard-table td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        [data-theme="dark"] .dashboard-table th, [data-theme="dark"] .dashboard-table td {
+            border-bottom-color: #334155;
+        }
+        .dashboard-table th {
+            background: #1e3a8a;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand-title">MWAMINI TRADING</div>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <button id="theme-toggle" class="btn" style="width:auto; padding:0.5rem 1rem;">🌓 Theme</button>
+            <a href="login.html" class="btn btn-primary" style="text-decoration:none; font-size:14px; padding:0.5rem 1rem;">Admin Login</a>
+        </div>
+    </header>
+
+    <section class="promo-banner" style="background: linear-gradient(135deg, #1e3a8a, #3b82f6); color: white; padding: 4rem 5%; text-align: center; border-bottom: 4px solid #10b981;">
+        <h1 style="font-size: 2.5rem; margin-bottom: 1rem;">Premium Wholesale & Retail Commodities</h1>
+        <p style="font-size: 1.1rem; opacity: 0.9;">Real-time stock validation. Direct dispatch logistics.</p>
+    </section>
+
+    <div class="search-filter-bar">
+        <input type="text" id="search-input" class="search-input" placeholder="Search across global inventory (e.g. Rice, Fertilizer)...">
+        
+        <select id="category-filter" class="filter-select">
+            <option value="All">All Categories</option>
+            <option value="Grains">Grains</option>
+            <option value="Agriculture">Agriculture</option>
+            <option value="Construction">Construction</option>
+            <option value="Electronics">Electronics</option>
+        </select>
+
+        <select id="currency-select" class="filter-select" style="max-width: 150px;">
+            <option value="USD">🇺🇸 USD ($)</option>
+            <option value="RWF">🇷🇼 RWF (Fr)</option>
+            <option value="RUB">🇷🇺 RUB (₽)</option>
+        </select>
+    </div>
+
+    <main class="products-grid" id="products-container">
+    </main>
+
+    <section class="feedback-section">
+        <hr style="border: 0; border-top: 1px solid var(--border-color, #e2e8f0); margin-bottom: 3rem;">
+        <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 3rem;">
+            <div>
+                <h3 style="color: #1e3a8a; margin-bottom: 0.5rem;">Client Service Reviews</h3>
+                <p style="font-size: 14px; color: #64748b; margin-bottom: 1.5rem;">Submit your fulfillment and cargo distribution ratings to our logistics managers.</p>
+                
+                <form id="public-review-form" style="background: var(--bg-surface, #fff); border: 1px solid var(--border-color, #e2e8f0); padding: 1.5rem; border-radius: 12px;">
+                    <label style="display:block; font-size: 14px; font-weight: 500;">Your Name</label>
+                    <input type="text" id="review-author" class="search-input" style="width:100%; margin-bottom:1rem;" placeholder="John Doe" required>
+                    
+                    <label style="display:block; font-size: 14px; font-weight: 500; margin-bottom: 0.25rem;">Quality & Dispatch Rating</label>
+                    <div class="rating-stars" id="review-stars-bucket">
+                        <span class="star" data-value="1">★</span>
+                        <span class="star" data-value="2">★</span>
+                        <span class="star" data-value="3">★</span>
+                        <span class="star" data-value="4">★</span>
+                        <span class="star" data-value="5">★</span>
+                    </div>
+                    
+                    <label style="display:block; font-size: 14px; font-weight: 500;">Your Experience / Feedback</label>
+                    <textarea id="review-text" class="search-input" style="width:100%; height:80px; margin-bottom:1.5rem;" placeholder="Share your experience working with Mwamini Trading..." required></textarea>
+                    
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Submit Platform Review</button>
+                </form>
+            </div>
+            
+            <div>
+                <h4 style="margin-bottom: 1rem; font-weight: 600;">Recent Verified Client Feedback</h4>
+                <div id="comments-display-container">
+                    </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="admin-dashboard-container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+            <div>
+                <h3 style="color: #1e3a8a; margin: 0;">Mainframe Feedback Control Center</h3>
+                <p style="font-size: 13px; color: #64748b; margin: 4px 0 0 0;">Live tracking stream of customer rating markers and text payloads.</p>
+            </div>
+            <button onclick="fetchAndRenderPlatformReviews()" class="btn" style="width: auto; padding: 0.5rem 1rem; font-size: 12px; background: #e2e8f0; color: black;">🔄 Force Sync</button>
+        </div>
+        
+        <table class="dashboard-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Client Name</th>
+                    <th>Rating Status</th>
+                    <th>Verbatim Feedback Message</th>
+                </tr>
+            </thead>
+            <tbody id="admin-dashboard-rows">
+                <tr>
+                    <td colspan="4" style="text-align: center; color: #64748b; padding: 2rem;">Connecting real-time admin monitoring grids...</td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="support-container">
+        <h3 style="margin-bottom: 1rem; color: #1e3a8a;">Contact Client Support Helpdesk</h3>
+        <p style="font-size: 14px; color: #64748b; margin-bottom: 1.5rem;">Have questions about your wholesale order or cargo shipments? Transmit your query directly to our admins via email client routing.</p>
+        <form id="public-support-form">
+            <label style="display:block; margin-bottom: 0.25rem; font-size: 14px; font-weight: 500;">Your Registered Email Address</label>
+            <input type="email" id="support-email" class="search-input" style="width:100%; margin-bottom:1rem;" placeholder="client@domain.com" required>
+            
+            <label style="display:block; margin-bottom: 0.25rem; font-size: 14px; font-weight: 500;">Inquiry Subject</label>
+            <input type="text" id="support-subject" class="search-input" style="width:100%; margin-bottom:1rem;" placeholder="Delivery Delay, Custom Invoice Request..." required>
+            
+            <label style="display:block; margin-bottom: 0.25rem; font-size: 14px; font-weight: 500;">Message</label>
+            <textarea id="support-message" class="search-input" style="width:100%; height:100px; margin-bottom:1.5rem;" placeholder="Detail your freight specifications or issues here..." required></textarea>
+            
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Transmit Ticket to Helpdesk</button>
+        </form>
+    </section>
+
+    <div class="modal" id="order-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 9999;">
+        <div class="modal-content" style="position: relative; padding: 2.5rem; background: var(--bg-surface, #fff); width: 90%; max-width: 500px; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+            <button type="button" onclick="closeOrderModal()" style="position: absolute; top: 1rem; right: 1rem; background: #ef4444; color: white; border: none; border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-weight: bold; font-size: 14px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" title="Close Panel">✕</button>
+
+            <h3 style="margin-bottom: 1.5rem; padding-right: 2rem;" id="modal-product-title">Place Order Submission</h3>
+            <form id="order-submission-form">
+                <input type="hidden" id="form-product-id">
+                <input type="hidden" id="form-product-title-val">
+                
+                <label style="display:block; margin: 0.5rem 0 0.25rem;">Full Name</label>
+                <input type="text" id="cust-name" class="search-input" style="width:100%; margin-bottom:1rem;" required>
+                
+                <label style="display:block; margin: 0.5rem 0 0.25rem;">Phone Number (WhatsApp Active)</label>
+                <input type="tel" id="cust-phone" class="search-input" style="width:100%; margin-bottom:1rem;" required>
+                
+                <label style="display:block; margin: 0.5rem 0 0.25rem;">Quantity Requested</label>
+                <input type="number" id="cust-qty" value="1" min="1" class="search-input" style="width:100%; margin-bottom:1rem;" required>
+                
+                <label style="display:block; margin: 0.5rem 0 0.25rem;">Delivery Destination / Hub</label>
+                <input type="text" id="cust-location" class="search-input" style="width:100%; margin-bottom:1rem;" required>
+                
+                <label style="display:block; margin: 0.5rem 0 0.25rem;">Special Notes or Freight Requests</label>
+                <textarea id="cust-notes" class="search-input" style="width:100%; height:80px; margin-bottom:1.5rem;"></textarea>
+                
+                <div style="display: flex; gap: 1rem;">
+                    <button type="submit" class="btn btn-primary" style="flex: 2;">Authorize & Transmit Order</button>
+                    <button type="button" class="btn" style="background:#e2e8f0; color: black; flex: 1;" onclick="closeOrderModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="supabase-config.js"></script>
+    
+    <script>
+        // --- Core Execution & Real-time Synchronization Loop ---
+        let localProductsCache = [];
+        let selectedRatingValue = 5;
+        const exchangeRates = { USD: 1, RWF: 1290, RUB: 91.5 }; 
+
+        document.addEventListener("DOMContentLoaded", () => {
+            initializePublicCatalog();
+            setupSearchFilters();
+            setupSupportEmailClient();
+            initializeOrderFulfillmentEngine();
+            initializeReviewsSystem();
+        });
+
+        async function initializePublicCatalog() {
+            const container = document.getElementById("products-container");
+            if (!window.supabase || !container) return;
+
+            container.innerHTML = `<p style="grid-column: 1/-1; text-align:center; padding: 3rem; color: #64748b;">Syncing distribution catalog matrix...</p>`;
+
+            const { data, error } = await window.supabase
+                .from('products')
+                .select('*')
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                container.innerHTML = `<p style="grid-column: 1/-1; text-align:center; padding: 3rem; color: #ef4444;">Sync Error: ${error.message}</p>`;
+                return;
+            }
+
+            localProductsCache = data || [];
+            renderCatalogGrid(localProductsCache);
+            initializeRealtimeCatalogUpdates();
+        }
+
+        function renderCatalogGrid(productsList) {
+            const container = document.getElementById("products-container");
+            const targetCurrency = document.getElementById("currency-select").value;
+            if (!container) return;
+
+            if (productsList.length === 0) {
+                container.innerHTML = `<p style="grid-column: 1/-1; text-align:center; padding: 3rem; color: #64748b;">No matching commodities found inside current view parameters.</p>`;
+                return;
+            }
+
+            container.innerHTML = "";
+            productsList.forEach(item => {
+                const hasRwfTag = item.description && item.description.includes("[CURRENCY:RWF]");
+                const hasRubTag = item.description && item.description.includes("[CURRENCY:RUB]");
+                const sourceCurrency = hasRwfTag ? "RWF" : (hasRubTag ? "RUB" : "USD");
+
+                const priceInUSD = item.price / exchangeRates[sourceCurrency];
+                const convertedPrice = priceInUSD * exchangeRates[targetCurrency];
+
+                let currencySymbol = "$";
+                if (targetCurrency === "RWF") currencySymbol = "RWF ";
+                if (targetCurrency === "RUB") currencySymbol = "₽";
+
+                const cleanDescription = item.description ? item.description.replace(/\[CURRENCY:\w+\]/g, "").trim() : "";
+                const isLowStock = (item.quantity <= 3);
+                const lowStockClass = isLowStock ? "low-stock-alert" : "";
+
+                let finalMediaUrl = "https://via.placeholder.com/400x300?text=No+Asset+Selected";
+                if (item.image_url) {
+                    finalMediaUrl = item.image_url.startsWith('http') 
+                        ? item.image_url 
+                        : window.supabase.storage.from('product-assets').getPublicUrl(item.image_url).data.publicUrl;
+                }
+
+                const cardNode = document.createElement("div");
+                cardNode.className = `product-card ${lowStockClass}`;
+                cardNode.style = "background: var(--bg-surface, #fff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;";
+                
+                cardNode.innerHTML = `
+                    <div style="position: relative; height: 200px; background: #f1f5f9;">
+                        <img src="${finalMediaUrl}" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='https://via.placeholder.com/400x300?text=Asset+Link+Error'">
+                        <span style="position: absolute; top: 0.75rem; right: 0.75rem; background: ${isLowStock ? '#ef4444' : '#1e3a8a'}; color: white; padding: 4px 8px; border-radius: 20px; font-size: 11px; font-weight: 600;">
+                            ${item.status} (${item.quantity} units)
+                        </span>
+                    </div>
+                    <div style="padding: 1.25rem; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <span style="font-size: 11px; text-transform: uppercase; font-weight:700; color: #3b82f6;">${item.category}</span>
+                            <h4 style="font-size: 18px; margin: 0.25rem 0 0.5rem; font-weight: 600;">${item.title}</h4>
+                            <p style="font-size: 13px; color: #64748b; margin-bottom: 1rem; line-height: 1.4;">${cleanDescription || 'No description listed.'}</p>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0; padding-top: 0.75rem;">
+                            <span style="font-size: 20px; font-weight: 700; color: #10b981;">${currencySymbol}${Math.round(convertedPrice).toLocaleString()}</span>
+                            <button class="btn btn-primary" style="width: auto; padding: 0.5rem 1rem; font-size: 13px;" onclick="openOrderModal('${item.id}', '${item.title.replace(/'/g, "\\'")}')">Order</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(cardNode);
+            });
+        }
+
+        // --- Active Automated Order Fulfillment Code ---
+        function initializeOrderFulfillmentEngine() {
+            const orderForm = document.getElementById("order-submission-form");
+            if (!orderForm) return;
+
+            orderForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+
+                const productId = document.getElementById("form-product-id").value;
+                const productTitle = document.getElementById("form-product-title-val").value;
+                const customerName = document.getElementById("cust-name").value;
+                const customerPhone = document.getElementById("cust-phone").value;
+                const requestedQty = parseInt(document.getElementById("cust-qty").value, 10);
+                const deliveryLocation = document.getElementById("cust-location").value;
+                const deliveryNotes = document.getElementById("cust-notes").value;
+
+                const targetedProduct = localProductsCache.find(p => p.id === productId);
+                if (!targetedProduct || targetedProduct.quantity < requestedQty) {
+                    alert(`Fulfillment Error: Insufficient stock registry available. Only ${targetedProduct ? targetedProduct.quantity : 0} units remain.`);
+                    return;
+                }
+
+                const { error: orderError } = await window.supabase
+                    .from('orders')
+                    .insert([{
+                        product_id: productId,
+                        product_title: productTitle,
+                        customer_name: customerName,
+                        customer_phone: customerPhone,
+                        quantity: requestedQty,
+                        location: deliveryLocation,
+                        notes: deliveryNotes,
+                        status: 'Pending'
+                    }]);
+
+                if (orderError) {
+                    alert(`Logistics routing failed: ${orderError.message}`);
+                    return;
+                }
+
+                const modernUpdatedQty = targetedProduct.quantity - requestedQty;
+                const dynamicStatusString = modernUpdatedQty === 0 ? 'Out of stock' : (modernUpdatedQty <= 3 ? 'Limited stock' : targetedProduct.status);
+
+                const { error: stockUpdateError } = await window.supabase
+                    .from('products')
+                    .update({ quantity: modernUpdatedQty, status: dynamicStatusString })
+                    .eq('id', productId);
+
+                if (stockUpdateError) {
+                    console.error("Warning: Stock adjustment balancing delayed: ", stockUpdateError.message);
+                }
+
+                alert("Transaction Processed! Your order has reached the dispatch mainframe board successfully.");
+                closeOrderModal();
+                orderForm.reset();
+            });
+        }
+
+        // --- Client Review & Stars Dashboard Engine ---
+        function initializeReviewsSystem() {
+            const stars = document.querySelectorAll("#review-stars-bucket .star");
+            stars.forEach(s => {
+                s.addEventListener("click", (e) => {
+                    selectedRatingValue = parseInt(e.target.getAttribute("data-value"), 10);
+                    stars.forEach((star, index) => {
+                        star.classList.toggle("active", index < selectedRatingValue);
+                    });
+                });
+            });
+
+            stars.forEach((star, index) => star.classList.toggle("active", index < selectedRatingValue));
+
+            const reviewForm = document.getElementById("public-review-form");
+            reviewForm?.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const author = document.getElementById("review-author").value;
+                const feedback = document.getElementById("review-text").value;
+
+                const { error } = await window.supabase
+                    .from('reviews')
+                    .insert([{ author: author, rating: selectedRatingValue, feedback: feedback }]);
+
+                if (error) {
+                    renderLocalCommentFallback(author, selectedRatingValue, feedback);
+                } else {
+                    fetchAndRenderPlatformReviews();
+                }
+
+                reviewForm.reset();
+                selectedRatingValue = 5;
+                stars.forEach((star, index) => star.classList.toggle("active", index < selectedRatingValue));
+            });
+
+            fetchAndRenderPlatformReviews();
+            initializeRealtimeReviewChannel();
+        }
+
+        async function fetchAndRenderPlatformReviews() {
+            const container = document.getElementById("comments-display-container");
+            const adminTableBody = document.getElementById("admin-dashboard-rows");
+            if (!container || !window.supabase) return;
+
+            const { data, error } = await window.supabase.from('reviews').select('*').order('created_at', { ascending: false });
+            
+            if (error || !data || data.length === 0) {
+                const defaultMsg = `
+                    <div class="comment-card">
+                        <strong>Logistics Supervisor</strong>
+                        <div style="color:#f59e0b; margin: 4px 0;">★★★★★</div>
+                        <p style="font-size:13px; color:#64748b; margin:0;">Distribution channels running fully synchronized. Direct dispatch operations ready across all regional hubs.</p>
+                    </div>`;
+                container.innerHTML = defaultMsg;
+                
+                if (adminTableBody) {
+                    adminTableBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b;">No review data objects located in remote table storage.</td></tr>`;
+                }
+                return;
+            }
+
+            container.innerHTML = "";
+            if (adminTableBody) adminTableBody.innerHTML = "";
+
+            data.forEach(rev => {
+                const starsDisplay = "★".repeat(rev.rating) + "☆".repeat(5 - rev.rating);
+                const timestamp = rev.created_at ? new Date(rev.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'Just Now';
+                
+                // Render Public Comment Card
+                container.innerHTML += `
+                    <div class="comment-card">
+                        <strong>${rev.author}</strong>
+                        <div style="color:#f59e0b; margin: 4px 0; font-size:13px;">${starsDisplay}</div>
+                        <p style="font-size:13px; color:#64748b; margin:0;">${rev.feedback}</p>
+                    </div>`;
+                
+                // Append Row to Admin Monitor Dashboard Grid
+                if (adminTableBody) {
+                    adminTableBody.innerHTML += `
+                        <tr>
+                            <td style="font-size:12px; color:#64748b; font-family:monospace;">${timestamp}</td>
+                            <td style="font-weight:600;">${rev.author}</td>
+                            <td style="color:#f59e0b; font-size:13px; letter-spacing:1px;">${starsDisplay}</td>
+                            <td style="font-size:13px; color:#334155;">${rev.feedback}</td>
+                        </tr>`;
+                }
+            });
+        }
+
+        function renderLocalCommentFallback(author, rating, text) {
+            const container = document.getElementById("comments-display-container");
+            const adminTableBody = document.getElementById("admin-dashboard-rows");
+            const starsDisplay = "★".repeat(rating) + "☆".repeat(5 - rating);
+            
+            const fallbackCard = `
+                <div class="comment-card">
+                    <strong>${author} (Local Cache)</strong>
+                    <div style="color:#f59e0b; margin: 4px 0; font-size:13px;">${starsDisplay}</div>
+                    <p style="font-size:13px; color:#64748b; margin:0;">${text}</p>
+                </div>`;
+            container.insertAdjacentHTML('afterbegin', fallbackCard);
+
+            if (adminTableBody) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-size:12px; color:#ef4444; font-family:monospace;">Sync Pending</td>
+                    <td style="font-weight:600;">${author}</td>
+                    <td style="color:#f59e0b; font-size:13px;">${starsDisplay}</td>
+                    <td style="font-size:13px; color:#64748b; font-style:italic;">${text}</td>`;
+                adminTableBody.insertBefore(tr, adminTableBody.firstChild);
+            }
+        }
+
+        function setupSearchFilters() {
+            const searchInput = document.getElementById("search-input");
+            const categoryFilter = document.getElementById("category-filter");
+            const currencySelect = document.getElementById("currency-select");
+
+            const triggerFilterExecution = () => {
+                const searchVal = searchInput.value.toLowerCase().trim();
+                const categoryVal = categoryFilter.value;
+
+                const filtered = localProductsCache.filter(prod => {
+                    const matchesSearch = prod.title.toLowerCase().includes(searchVal) || 
+                                          (prod.description && prod.description.toLowerCase().includes(searchVal));
+                    
+                    let matchesCategory = false;
+                    if (categoryVal === "All") {
+                        matchesCategory = true;
+                    } else if (categoryVal === "Electronics") {
+                        matchesCategory = (prod.category === "Electronics" || prod.category === "electronic equipment");
+                    } else {
+                        matchesCategory = (prod.category === categoryVal);
+                    }
+
+                    return matchesSearch && matchesCategory;
+                });
+
+                renderCatalogGrid(filtered);
+            };
+
+            searchInput.addEventListener("input", triggerFilterExecution);
+            categoryFilter.addEventListener("change", triggerFilterExecution);
+            currencySelect.addEventListener("change", () => renderCatalogGrid(localProductsCache));
+        }
+
+        function setupSupportEmailClient() {
+            document.getElementById("public-support-form")?.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const userEmail = document.getElementById("support-email").value;
+                const subject = document.getElementById("support-subject").value;
+                const message = document.getElementById("support-message").value;
+
+                const targetAdminInbox = "support@mwamini-trading.com"; 
+                const bodyText = `Sender Reference Address: ${userEmail}\n\nMessage Payload:\n${message}`;
+
+                const mailtoLink = `mailto:${targetAdminInbox}?subject=${encodeURIComponent('[PORTAL HELP] ' + subject)}&body=${encodeURIComponent(bodyText)}`;
+                window.location.href = mailtoLink;
+            });
+        }
+
+        function initializeRealtimeCatalogUpdates() {
+            if (!window.supabase) return;
+
+            window.supabase.channel('public-products-channel')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, async () => {
+                    const { data } = await window.supabase.from('products').select('*').order('created_at', { ascending: false });
+                    if (data) {
+                        localProductsCache = data;
+                        renderCatalogGrid(localProductsCache);
+                    }
+                })
+                .subscribe();
+        }
+
+        function initializeRealtimeReviewChannel() {
+            if (!window.supabase) return;
+
+            window.supabase.channel('public-reviews-channel')
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reviews' }, () => {
+                    fetchAndRenderPlatformReviews();
+                })
+                .subscribe();
+        }
+
+        // CORRECTED WINDOW ASSIGNMENT TARGET
+        window.openOrderModal = function(id, title) {
+            const modal = document.getElementById('order-modal');
+            if(!modal) return;
+            
+            document.getElementById('form-product-id').value = id;
+            document.getElementById('form-product-title-val').value = title;
+            document.getElementById('modal-product-title').innerText = `Place Order Submission: ${title}`;
+            modal.style.display = 'flex';
+        };
+
+        window.closeOrderModal = function() {
+            const modal = document.getElementById('order-modal');
+            if(modal) modal.style.display = 'none';
+        };
+
+        const toggle = document.getElementById('theme-toggle');
+        toggle.addEventListener('click', () => {
+            const root = document.documentElement;
+            const current = root.getAttribute('data-theme');
+            root.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+        });
+    </script>
+</body>
+</html>
